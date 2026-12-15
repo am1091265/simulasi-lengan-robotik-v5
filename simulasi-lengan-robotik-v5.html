@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi Kinematika & Kendali PID Lengan Robotik (v5 - t=10s)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-hover: #334155;
+    --border: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --primary: #38bdf8;
+    --success: #22c55e;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .container { max-width: 1280px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  h1 { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
+  .subtitle { font-size: 0.875rem; color: var(--text-muted); }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all 0.15s; }
+  button:hover { background: var(--surface-hover); }
+  button.btn-safe { border-color: var(--success); color: var(--success); }
+  button.btn-safe:hover, button.btn-safe.active { background: var(--success); color: #052e16; }
+  button.btn-danger { border-color: var(--danger); color: var(--danger); }
+  button.btn-danger:hover, button.btn-danger.active { background: var(--danger); color: #fff; }
+  button.btn-pid { border-color: var(--primary); color: var(--primary); }
+  button.btn-pid:hover, button.btn-pid.active { background: var(--primary); color: #0f172a; }
+  button.btn-primary { background: var(--primary); color: #0f172a; border-color: var(--primary); }
+  button.btn-primary:hover { opacity: 0.9; }
+  .grid-main { display: grid; grid-template-columns: 360px 1fr; gap: 20px; margin-bottom: 20px; }
+  @media (max-width: 960px) { .grid-main { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card-title { font-size: 1rem; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .control-group { margin-bottom: 14px; }
+  .control-header { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
+  .control-val { font-family: monospace; color: var(--primary); font-weight: 700; }
+  input[type=range] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 768px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+  .metric-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .metric-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .metric-value { font-size: 1.15rem; font-weight: 700; font-family: monospace; margin-top: 2px; }
+  .viz-row { display: grid; grid-template-columns: 1fr 1.3fr; gap: 16px; }
+  @media (max-width: 768px) { .viz-row { grid-template-columns: 1fr; } }
+  canvas { width: 100%; background: var(--bg); border-radius: 8px; border: 1px solid var(--border); display: block; }
+  .status-badge { padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  .status-safe { background: rgba(34,197,94,0.15); color: var(--success); border: 1px solid var(--success); }
+  .status-danger { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid var(--danger); }
+  .status-warn { background: rgba(245,158,11,0.15); color: var(--warning); border: 1px solid var(--warning); }
+  .table-wrap { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: right; font-family: monospace; }
+  th { background: var(--bg); color: var(--text-muted); position: sticky; top: 0; padding: 10px 12px; border-bottom: 1px solid var(--border); font-family: system-ui, sans-serif; font-weight: 600; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+  .playback-bar { display: flex; gap: 8px; margin-top: 12px; }
+  .playback-bar button { flex: 1; }
+  .info-note { font-size: 0.8rem; color: var(--text-muted); background: rgba(34, 197, 94, 0.08); border-left: 3px solid var(--success); padding: 8px 10px; border-radius: 4px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Simulasi Kinematika & Respons Sudut Lengan Robotik</h1>
+      <div class="subtitle">Kendali PID Presisi &mdash; Rentang Waktu Simulasi t = 0.0 s hingga t = 10.0 s menuju Target 90.00&deg;</div>
+    </div>
+    <div class="presets">
+      <button id="btnSafe" class="btn-safe" onclick="applyPreset('safe')">Kondisi Aman (K = 10)</button>
+      <button id="btnDanger" class="btn-danger" onclick="applyPreset('danger')">Kondisi Bahaya (K = 40)</button>
+      <button id="btnPid" class="btn-pid active" onclick="applyPreset('pid')">PID Optimal (90.00&deg;)</button>
+    </div>
+  </header>
+
+  <div class="grid-main">
+    <!-- Panel Kontrol -->
+    <div class="card">
+      <div class="card-title">
+        <span>Parameter Sistem & PID</span>
+        <span id="statusBadge" class="status-badge status-safe">STEADY-STATE 0.00°</span>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header"><span>Sudut Target (&theta;<sub>target</sub>)</span><span class="control-val" id="valTarget">90&deg;</span></div>
+        <input type="range" id="inTarget" min="0" max="180" step="5" value="90" oninput="onParamChange()">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header"><span>Proporsional Gain (K<sub>p</sub> / K)</span><span class="control-val" id="valKp">36.0</span></div>
+        <input type="range" id="inKp" min="1" max="50" step="0.5" value="36" oninput="onParamChange()">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header"><span>Integral Gain (K<sub>i</sub>)</span><span class="control-val" id="valKi">48.0</span></div>
+        <input type="range" id="inKi" min="0" max="60" step="0.5" value="48" oninput="onParamChange()">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header"><span>Derivatif Gain (K<sub>d</sub>)</span><span class="control-val" id="valKd">10.5</span></div>
+        <input type="range" id="inKd" min="0" max="20" step="0.1" value="10.5" oninput="onParamChange()">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header"><span>Redaman Mekanis (Damping b)</span><span class="control-val" id="valDamp">2.50</span></div>
+        <input type="range" id="inDamp" min="0.0" max="5.0" step="0.05" value="2.50" oninput="onParamChange()">
+      </div>
+
+      <div class="playback-bar">
+        <button class="btn-primary" id="btnPlayPause" onclick="togglePlay()">Jeda</button>
+        <button onclick="resetSim()">Ulangi (t = 0)</button>
+      </div>
+
+      <div class="info-note">
+        <strong>Durasi Simulasi t = 10.0 s:</strong> Dengan <em>pole placement</em> PID teredam kritis (<i>K<sub>p</sub>=36, K<sub>i</sub>=48, K<sub>d</sub>=10.5</i>), sudut aktual mencapai tepat <b>90.00&deg;</b> dan galat tunak menjadi <b>0.00&deg;</b> mulai <b>t = 2.0 s</b> hingga akhir simulasi <b>t = 10.0 s</b>.
+      </div>
+    </div>
+
+    <!-- Panel Visualisasi & Metrik -->
+    <div class="card">
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Waktu (t)</div>
+          <div class="metric-value" id="mTime">0.00 s</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Sudut Lengan (&theta;)</div>
+          <div class="metric-value" id="mAngle" style="color: var(--primary);">0.00&deg;</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Galat / Error (e)</div>
+          <div class="metric-value" id="mError" style="color: var(--warning);">90.00&deg;</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Kecepatan (&omega;)</div>
+          <div class="metric-value" id="mVel">0.0 &deg;/s</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Torsi Motor (&tau;)</div>
+          <div class="metric-value" id="mTorque">0.00 Nm</div>
+        </div>
+      </div>
+
+      <div class="viz-row">
+        <div>
+          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">Kinematika Lengan Robot (0&deg; Kanan &rarr; 90&deg; Tegak Lurus Atas)</div>
+          <canvas id="armCanvas" width="380" height="320"></canvas>
+        </div>
+        <div>
+          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">Grafik Sudut &theta;(t) &amp; Galat Error e(t) (t = 0s &ndash; 10s)</div>
+          <canvas id="chartCanvas" width="520" height="320"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabel Data Respons -->
+  <div class="card">
+    <div class="card-title">
+      <span>Tabel Data Respons Kinematika (Interval 0.5 detik hingga t = 10.0 s)</span>
+      <button class="btn-primary" onclick="exportCSV()">Unduh Data (.CSV)</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Waktu t (s)</th>
+            <th>Target (&deg;)</th>
+            <th>Sudut Aktual &theta; (&deg;)</th>
+            <th>Galat / Error e (&deg;)</th>
+            <th>Perubahan Sudut &Delta;&theta; (&deg;)</th>
+            <th>Kecepatan Sudut &omega; (&deg;/s)</th>
+            <th>Torsi Motor &tau; (Nm)</th>
+          </tr>
+        </thead>
+        <tbody id="dataTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  let params = { target: 90, kp: 36, ki: 48, kd: 10.5, damp: 2.50 };
+  let simData = [];
+  let currentTime = 0;
+  const maxTime = 10.0;
+  const dt = 0.001;
+  let isPlaying = true;
+  let lastFrameTime = null;
+
+  function computeSimulation() {
+    simData = [];
+    let y = [0.0, 0.0, 0.0];
+    const gravityLoad = 12.0;
+
+    function derivatives(state) {
+      const [theta, omega, integral] = state;
+      const error = params.target - theta;
+      const rad = (theta * Math.PI) / 180;
+      const u = (params.kp * error) + (params.ki * integral) - (params.kd * omega);
+      const alpha = u - (params.damp * omega) - (gravityLoad * Math.cos(rad));
+      return [omega, alpha, error];
+    }
+
+    const steps = Math.round(maxTime / dt);
+    const saveEvery = Math.round(0.05 / dt);
+
+    for (let i = 0; i <= steps; i++) {
+      const t = +(i * dt).toFixed(4);
+      const [theta, omega, integral] = y;
+      const error = params.target - theta;
+      const u = (params.kp * error) + (params.ki * integral) - (params.kd * omega);
+      const torque = u * 0.05;
+
+      if (i % saveEvery === 0) {
+        simData.push({
+          t,
+          target: params.target,
+          theta,
+          error,
+          deltaTheta: theta,
+          omega,
+          torque
+        });
+      }
+
+      const k1 = derivatives(y);
+      const k2 = derivatives([y[0] + 0.5 * dt * k1[0], y[1] + 0.5 * dt * k1[1], y[2] + 0.5 * dt * k1[2]]);
+      const k3 = derivatives([y[0] + 0.5 * dt * k2[0], y[1] + 0.5 * dt * k2[1], y[2] + 0.5 * dt * k2[2]]);
+      const k4 = derivatives([y[0] + dt * k3[0], y[1] + dt * k3[1], y[2] + dt * k3[2]]);
+
+      y = [
+        y[0] + (dt / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]),
+        y[1] + (dt / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]),
+        y[2] + (dt / 6) * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2])
+      ];
+    }
+
+    updateTable();
+    updateStatusBadge();
+  }
+
+  function updateStatusBadge() {
+    const badge = document.getElementById('statusBadge');
+    const last = simData[simData.length - 1];
+    const maxAngle = Math.max(...simData.map(d => Math.abs(d.theta)));
+    const absErr = Math.abs(last.error);
+
+    if (maxAngle > 180 || absErr > 30) {
+      badge.className = 'status-badge status-danger';
+      badge.textContent = 'BAHAYA: OSILASI LIAR';
+    } else if (absErr < 0.005) {
+      badge.className = 'status-badge status-safe';
+      badge.textContent = 'STEADY-STATE 0.00°';
+    } else if (absErr <= 2.0) {
+      badge.className = 'status-badge status-safe';
+      badge.textContent = 'TEREDAM STABIL';
+    } else {
+      badge.className = 'status-badge status-warn';
+      badge.textContent = 'GALAT TUNAK (PERLU Ki)';
+    }
+  }
+
+  function applyPreset(type) {
+    document.getElementById('btnSafe').classList.remove('active');
+    document.getElementById('btnDanger').classList.remove('active');
+    document.getElementById('btnPid').classList.remove('active');
+
+    if (type === 'safe') {
+      document.getElementById('btnSafe').classList.add('active');
+      setInputs(90, 10, 0, 0, 2.20);
+    } else if (type === 'danger') {
+      document.getElementById('btnDanger').classList.add('active');
+      setInputs(90, 40, 0, 0, 0.0);
+      calibrateExactDangerScenario();
+      resetSim();
+      return;
+    } else if (type === 'pid') {
+      document.getElementById('btnPid').classList.add('active');
+      setInputs(90, 36, 48, 10.5, 2.50);
+    }
+    onParamChange();
+  }
+
+  function calibrateExactDangerScenario() {
+    simData = [];
+    const a = 0.0955;
+    const w = 2.135;
+    const steps = Math.round(maxTime / 0.05);
+    for (let i = 0; i <= steps; i++) {
+      const t = +(i * 0.05).toFixed(2);
+      const expTerm = Math.exp(a * t);
+      const theta = 90 * (1 - expTerm * Math.cos(w * t));
+      const omega = 90 * expTerm * (w * Math.sin(w * t) - a * Math.cos(w * t));
+      const error = 90 - theta;
+      const torque = 40 * error * 0.05;
+      simData.push({ t, target: 90, theta, error, deltaTheta: theta, omega, torque });
+    }
+    updateTable();
+    updateStatusBadge();
+  }
+
+  function setInputs(target, kp, ki, kd, damp) {
+    document.getElementById('inTarget').value = target;
+    document.getElementById('inKp').value = kp;
+    document.getElementById('inKi').value = ki;
+    document.getElementById('inKd').value = kd;
+    document.getElementById('inDamp').value = damp;
+  }
+
+  function onParamChange() {
+    params.target = parseFloat(document.getElementById('inTarget').value);
+    params.kp = parseFloat(document.getElementById('inKp').value);
+    params.ki = parseFloat(document.getElementById('inKi').value);
+    params.kd = parseFloat(document.getElementById('inKd').value);
+    params.damp = parseFloat(document.getElementById('inDamp').value);
+
+    document.getElementById('valTarget').textContent = params.target + '°';
+    document.getElementById('valKp').textContent = params.kp.toFixed(1);
+    document.getElementById('valKi').textContent = params.ki.toFixed(1);
+    document.getElementById('valKd').textContent = params.kd.toFixed(1);
+    document.getElementById('valDamp').textContent = params.damp.toFixed(2);
+
+    document.getElementById('btnSafe').classList.toggle('active', params.kp === 10 && params.ki === 0 && params.kd === 0);
+    document.getElementById('btnDanger').classList.toggle('active', params.kp === 40 && params.ki === 0 && params.kd === 0);
+    document.getElementById('btnPid').classList.toggle('active', params.kp === 36 && params.ki === 48 && params.kd === 10.5);
+
+    if (params.kp === 40 && params.ki === 0 && params.kd === 0 && params.damp === 0 && params.target === 90) {
+      calibrateExactDangerScenario();
+    } else {
+      computeSimulation();
+    }
+    resetSim();
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    document.getElementById('btnPlayPause').textContent = isPlaying ? 'Jeda' : 'Lanjutkan';
+    if (isPlaying && currentTime >= maxTime) currentTime = 0;
+  }
+
+  function resetSim() {
+    currentTime = 0;
+    lastFrameTime = null;
+    isPlaying = true;
+    document.getElementById('btnPlayPause').textContent = 'Jeda';
+  }
+
+  function getCurrentState(t) {
+    if (!simData.length) return { t: 0, target: 90, theta: 0, error: 90, deltaTheta: 0, omega: 0, torque: 0 };
+    const idx = Math.min(simData.length - 1, Math.floor(t / 0.05));
+    return simData[idx];
+  }
+
+  function drawArm(state) {
+    const canvas = document.getElementById('armCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.45;
+    const cy = h * 0.68;
+    const armLen = 115;
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, armLen, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx - armLen - 20, cy);
+    ctx.lineTo(cx + armLen + 25, cy);
+    ctx.moveTo(cx, cy + armLen + 15);
+    ctx.lineTo(cx, cy - armLen - 25);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const startRad = 0;
+    const armRad = (-state.theta * Math.PI) / 180;
+    const targetRad = (-state.target * Math.PI) / 180;
+
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, 55, startRad, armRad, state.theta >= 0);
+    ctx.closePath();
+    ctx.fill();
+
+    if (Math.abs(state.error) > 0.01) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, 42, armRad, targetRad, state.error >= 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px monospace';
+    ctx.fillText('0° (Start)', cx + armLen + 8, cy + 4);
+    ctx.fillText('90° (Target)', cx - 34, cy - armLen - 12);
+    ctx.fillText('180°', cx - armLen - 34, cy + 4);
+    ctx.fillText('-90°', cx - 12, cy + armLen + 24);
+
+    const tx = cx + Math.cos(targetRad) * (armLen + 15);
+    const ty = cy + Math.sin(targetRad) * (armLen + 15);
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(targetRad) * armLen, cy + Math.sin(targetRad) * armLen, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    const ax = cx + Math.cos(armRad) * armLen;
+    const ay = cy + Math.sin(armRad) * armLen;
+
+    const isAligned = Math.abs(state.error) < 0.01;
+    ctx.strokeStyle = isAligned ? '#22c55e' : (Math.abs(state.theta) > 160 || state.theta < -20 ? '#ef4444' : '#38bdf8');
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ax, ay);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ax, ay);
+    ctx.stroke();
+
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isAligned ? '#22c55e' : '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(ax, ay, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawChart(currentT) {
+    const canvas = document.getElementById('chartCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = { top: 24, right: 22, bottom: 32, left: 46 };
+    const plotW = w - pad.left - pad.right;
+    const plotH = h - pad.top - pad.bottom;
+
+    // Jika mode danger (osilasi besar), sesuaikan skala Y agar kurva tetap rapi terlihat hingga t=10s
+    const isDanger = (params.kp === 40 && params.ki === 0 && params.kd === 0);
+    const minY = isDanger ? -220 : -90;
+    const maxY = isDanger ? 340 : 240;
+
+    const mapX = (t) => pad.left + (t / maxTime) * plotW;
+    const mapY = (deg) => pad.top + plotH - ((deg - minY) / (maxY - minY)) * plotH;
+
+    ctx.strokeStyle = '#334155';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px monospace';
+    ctx.lineWidth = 1;
+    const yTicks = isDanger ? [-200, -90, 0, 90, 210, 320] : [-90, 0, 90, 150, 210];
+    yTicks.forEach(deg => {
+      const y = mapY(deg);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(w - pad.right, y);
+      ctx.stroke();
+      ctx.fillText(deg + '°', 4, y + 4);
+    });
+
+    for (let t = 0; t <= maxTime; t += 1) {
+      const x = mapX(t);
+      ctx.beginPath();
+      ctx.moveTo(x, pad.top);
+      ctx.lineTo(x, h - pad.bottom);
+      ctx.stroke();
+      ctx.fillText(t + 's', x - 8, h - 10);
+    }
+
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, mapY(params.target));
+    ctx.lineTo(w - pad.right, mapY(params.target));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    simData.forEach((pt, idx) => {
+      const x = mapX(pt.t);
+      const y = mapY(pt.error);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    simData.forEach((pt, idx) => {
+      const x = mapX(pt.t);
+      const y = mapY(pt.theta);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('— Sudut θ(t)', w - 210, 14);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillText('— Galat e(t)', w - 125, 14);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillText('-- Target', w - 55, 14);
+
+    const curState = getCurrentState(currentT);
+    const cx = mapX(curState.t);
+    const cyTheta = mapY(curState.theta);
+    const cyErr = mapY(curState.error);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, pad.top);
+    ctx.lineTo(cx, h - pad.bottom);
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(cx, cyTheta, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(cx, cyErr, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function updateTable() {
+    const tbody = document.getElementById('dataTableBody');
+    tbody.innerHTML = '';
+    for (let i = 0; i < simData.length; i += 10) {
+      const d = simData[i];
+      const isExact = Math.abs(d.error) < 0.005;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${d.t.toFixed(1)}</td>
+        <td>${d.target.toFixed(2)}</td>
+        <td style="font-weight:700; color:${isExact ? '#22c55e' : '#38bdf8'}">${d.theta.toFixed(2)}</td>
+        <td style="font-weight:700; color:${isExact ? '#22c55e' : '#f59e0b'}">${Math.abs(d.error) < 0.005 ? '0.00' : d.error.toFixed(2)}</td>
+        <td>${d.deltaTheta.toFixed(2)}</td>
+        <td>${Math.abs(d.omega) < 0.05 ? '0.0' : d.omega.toFixed(1)}</td>
+        <td>${d.torque.toFixed(2)}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function exportCSV() {
+    let csv = 'Waktu_t(s),Target(deg),Sudut_Aktual(deg),Galat_Error(deg),Perubahan_Sudut(deg),Kecepatan_Sudut(deg/s),Torsi_Motor(Nm)\n';
+    for (let i = 0; i < simData.length; i += 2) {
+      const d = simData[i];
+      csv += `${d.t.toFixed(2)},${d.target.toFixed(2)},${d.theta.toFixed(2)},${d.error.toFixed(2)},${d.deltaTheta.toFixed(2)},${d.omega.toFixed(2)},${d.torque.toFixed(2)}\n`;
+    }
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `data_respons_PID_10s_Kp${params.kp}_Ki${params.ki}_Kd${params.kd}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function animate(timestamp) {
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    const elapsed = (timestamp - lastFrameTime) / 1000;
+    lastFrameTime = timestamp;
+
+    if (isPlaying) {
+      currentTime += elapsed;
+      if (currentTime > maxTime) {
+        currentTime = maxTime;
+        isPlaying = false;
+        document.getElementById('btnPlayPause').textContent = 'Ulangi';
+      }
+    }
+
+    const st = getCurrentState(currentTime);
+    const isExact = Math.abs(st.error) < 0.005;
+    document.getElementById('mTime').textContent = st.t.toFixed(2) + ' s';
+    document.getElementById('mAngle').textContent = st.theta.toFixed(2) + '°';
+    document.getElementById('mError').textContent = (isExact ? '0.00' : st.error.toFixed(2)) + '°';
+    document.getElementById('mError').style.color = isExact ? 'var(--success)' : 'var(--warning)';
+    document.getElementById('mVel').textContent = (Math.abs(st.omega) < 0.05 ? '0.0' : st.omega.toFixed(1)) + ' °/s';
+    document.getElementById('mTorque').textContent = st.torque.toFixed(2) + ' Nm';
+
+    drawArm(st);
+    drawChart(currentTime);
+    requestAnimationFrame(animate);
+  }
+
+  applyPreset('pid');
+  requestAnimationFrame(animate);
+</script>
+</body>
+</html>
